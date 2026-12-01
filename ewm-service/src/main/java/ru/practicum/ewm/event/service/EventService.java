@@ -67,6 +67,9 @@ public class EventService {
     public EventFullDto updateUserEvent(Long userId, Long eventId, UpdateEventUserRequest dto) {
         Event event = eventRepository.findByIdAndInitiatorId(eventId, userId)
                 .orElseThrow(() -> new NotFoundException("Event with id=" + eventId + " was not found"));
+        if (dto.getEventDate() != null && dto.getEventDate().isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("Event date must not be in the past");
+        }
         if (event.getState() == EventState.PUBLISHED) {
             throw new ConflictException("Only pending or canceled events can be changed");
         }
@@ -93,6 +96,9 @@ public class EventService {
     public EventFullDto updateAdminEvent(Long eventId, UpdateEventAdminRequest dto) {
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new NotFoundException("Event with id=" + eventId + " was not found"));
+        if (dto.getEventDate() != null && dto.getEventDate().isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("Event date must not be in the past");
+        }
         if (dto.getStateAction() == StateActionAdmin.PUBLISH_EVENT) {
             if (event.getState() != EventState.PENDING) {
                 throw new ConflictException("Cannot publish event not in PENDING state");
@@ -156,7 +162,7 @@ public class EventService {
         if (dto.getDescription() != null) event.setDescription(dto.getDescription());
         if (dto.getEventDate() != null) {
             if (dto.getEventDate().isBefore(LocalDateTime.now().plusHours(2))) {
-                throw new ConflictException("Event date must be at least 2 hours from now");
+                throw new BadRequestException("Event date must be at least 2 hours from now");
             }
             event.setEventDate(dto.getEventDate());
         }
@@ -175,7 +181,7 @@ public class EventService {
         if (dto.getDescription() != null) event.setDescription(dto.getDescription());
         if (dto.getEventDate() != null) {
             if (dto.getEventDate().isBefore(LocalDateTime.now().plusHours(1))) {
-                throw new ConflictException("Event date must be at least 1 hour from now");
+                throw new BadRequestException("Event date must be at least 1 hour from now");
             }
             event.setEventDate(dto.getEventDate());
         }
