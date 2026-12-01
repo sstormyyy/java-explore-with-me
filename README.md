@@ -1,14 +1,11 @@
-# Explore With Me — Stage 1 (stat_svc)
+# Explore With Me — Stage 2 (main_svc)
 
-Реализован сервис статистики согласно спецификации.
+Основной сервис + сервис статистики.
 
 ## Модули
 
-- `stats-service`
-  - `stats-dto` — DTO (`EndpointHitDto`, `ViewStatsDto`)
-  - `stats-server` — HTTP-сервис (порт 9090)
-  - `stats-client` — HTTP-клиент для основного сервиса
-- `ewm-service` — заглушка основного сервиса (для сборки)
+- `stats-service` (dto / server / client)
+- `ewm-service` — основной сервис (Users, Categories, Events, Requests, Compilations)
 
 ## Запуск
 
@@ -17,9 +14,9 @@ mvn clean package -DskipTests
 docker-compose up --build -d
 ```
 
-Сервис статистики: http://localhost:9090
+- Основной сервис: http://localhost:8080
+- Сервис статистики: http://localhost:9090
 
-- `POST /hit` — сохранить hit
-- `GET /stats?start=...&end=...&uris=...&unique=...` — получить статистику
+## Доп. функциональность
 
-Дополнительная функциональность (выбрана на этапе 1): **Комментарии**.
+Выбрана: **Комментарии** (будет реализована на следующем этапе в отдельной ветке).
