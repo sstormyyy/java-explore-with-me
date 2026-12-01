@@ -1,7 +1,7 @@
 package ru.practicum.ewm.category.service;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
+import ru.practicum.ewm.util.OffsetBasedPageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.practicum.ewm.category.dto.CategoryDto;
@@ -45,7 +45,7 @@ public class CategoryService {
     }
 
     public List<CategoryDto> getAll(int from, int size) {
-        return categoryRepository.findAll(PageRequest.of(from / size, size)).stream()
+        return categoryRepository.findAll(new OffsetBasedPageRequest(from, size)).stream()
                 .map(CategoryMapper::toCategoryDto).collect(Collectors.toList());
     }
 

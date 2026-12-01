@@ -2,7 +2,7 @@ package ru.practicum.ewm.event.service;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -22,6 +22,7 @@ import ru.practicum.ewm.exception.ConflictException;
 import ru.practicum.ewm.exception.NotFoundException;
 import ru.practicum.ewm.user.model.User;
 import ru.practicum.ewm.user.service.UserService;
+import ru.practicum.ewm.util.OffsetBasedPageRequest;
 import ru.practicum.stats.client.StatsClient;
 import ru.practicum.stats.dto.EndpointHitDto;
 
@@ -51,7 +52,7 @@ public class EventService {
 
     public List<EventShortDto> getUserEvents(Long userId, int from, int size) {
         userService.getUserOrThrow(userId);
-        return eventRepository.findByInitiatorId(userId, PageRequest.of(from / size, size)).stream()
+        return eventRepository.findByInitiatorId(userId, new OffsetBasedPageRequest(from, size)).stream()
                 .map(e -> EventMapper.toEventShortDto(e, getViews(e.getId())))
                 .collect(Collectors.toList());
     }
@@ -83,7 +84,7 @@ public class EventService {
         List<EventState> stateEnums = states != null
                 ? states.stream().map(EventState::valueOf).collect(Collectors.toList()) : null;
         return eventRepository.findAdminEvents(users, stateEnums, categories, rangeStart, rangeEnd,
-                        PageRequest.of(from / size, size)).stream()
+                        new OffsetBasedPageRequest(from, size)).stream()
                 .map(e -> EventMapper.toEventFullDto(e, getViews(e.getId())))
                 .collect(Collectors.toList());
     }
@@ -119,19 +120,25 @@ public class EventService {
             throw new BadRequestException("rangeStart must be before rangeEnd");
         }
         LocalDateTime start = rangeStart != null ? rangeStart : LocalDateTime.now();
-        PageRequest page = "VIEWS".equals(sort)
-                ? PageRequest.of(from / size, size)
-                : PageRequest.of(from / size, size, Sort.by("eventDate").ascending());
+        boolean sortByViews = "VIEWS".equals(sort);
+        Pageable page = sortByViews
+                ? Pageable.unpaged()
+                : new OffsetBasedPageRequest(from, size, Sort.by("eventDate").ascending());
 
-        List<Event> events = eventRepository.findPublicEvents(text, categories, paid, start, rangeEnd, onlyAvailable, page);
+        List<Event> events = eventRepository.findPublicEvents(
+                text, categories, paid, start, rangeEnd, onlyAvailable, page);
         sendHit(request);
 
+        Map<Long, Long> viewsByEvent = getViewsForEvents(events);
         List<EventShortDto> result = events.stream()
-                .map(e -> EventMapper.toEventShortDto(e, getViews(e.getId())))
+                .map(e -> EventMapper.toEventShortDto(e, viewsByEvent.getOrDefault(e.getId(), 0L)))
                 .collect(Collectors.toList());
 
-        if ("VIEWS".equals(sort)) {
+        if (sortByViews) {
             result.sort(Comparator.comparing(EventShortDto::getViews).reversed());
+            int pageStart = Math.min(from, result.size());
+            int pageEnd = (int) Math.min((long) pageStart + size, result.size());
+            return new ArrayList<>(result.subList(pageStart, pageEnd));
         }
         return result;
     }
@@ -149,7 +156,7 @@ public class EventService {
         if (dto.getDescription() != null) event.setDescription(dto.getDescription());
         if (dto.getEventDate() != null) {
             if (dto.getEventDate().isBefore(LocalDateTime.now().plusHours(2))) {
-                throw new BadRequestException("Event date must be at least 2 hours from now");
+                throw new ConflictException("Event date must be at least 2 hours from now");
             }
             event.setEventDate(dto.getEventDate());
         }
@@ -167,8 +174,8 @@ public class EventService {
         if (dto.getCategory() != null) event.setCategory(categoryService.getCategoryOrThrow(dto.getCategory()));
         if (dto.getDescription() != null) event.setDescription(dto.getDescription());
         if (dto.getEventDate() != null) {
-            if (dto.getEventDate().isBefore(LocalDateTime.now())) {
-                throw new BadRequestException("Event date must be in the future");
+            if (dto.getEventDate().isBefore(LocalDateTime.now().plusHours(1))) {
+                throw new ConflictException("Event date must be at least 1 hour from now");
             }
             event.setEventDate(dto.getEventDate());
         }
@@ -179,6 +186,41 @@ public class EventService {
         if (dto.getParticipantLimit() != null) event.setParticipantLimit(dto.getParticipantLimit());
         if (dto.getRequestModeration() != null) event.setRequestModeration(dto.getRequestModeration());
         if (dto.getTitle() != null) event.setTitle(dto.getTitle());
+    }
+
+    public Map<Long, Long> getViewsForEvents(List<Event> events) {
+        if (events == null || events.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        try {
+            List<String> uris = events.stream()
+                    .map(event -> "/events/" + event.getId())
+                    .collect(Collectors.toList());
+            LocalDateTime start = LocalDateTime.of(2000, 1, 1, 0, 0);
+            LocalDateTime end = LocalDateTime.now().plusMinutes(1);
+            ResponseEntity<Object> response = statsClient.getStats(start, end, uris, true);
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() instanceof List<?> list) {
+                Map<String, Long> viewsByUri = new HashMap<>();
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> stat
+                            && stat.get("uri") != null
+                            && stat.get("hits") instanceof Number hits) {
+                        viewsByUri.put(stat.get("uri").toString(), hits.longValue());
+                    }
+                }
+                Map<Long, Long> result = new HashMap<>();
+                for (Event event : events) {
+                    result.put(event.getId(), viewsByUri.getOrDefault("/events/" + event.getId(), 0L));
+                }
+                return result;
+            }
+        } catch (Exception ignored) {
+        }
+        Map<Long, Long> empty = new HashMap<>();
+        for (Event event : events) {
+            empty.put(event.getId(), 0L);
+        }
+        return empty;
     }
 
     private void sendHit(HttpServletRequest request) {

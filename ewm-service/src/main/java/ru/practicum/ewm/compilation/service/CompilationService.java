@@ -1,7 +1,7 @@
 package ru.practicum.ewm.compilation.service;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
+import ru.practicum.ewm.util.OffsetBasedPageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.practicum.ewm.compilation.dto.CompilationDto;
@@ -13,6 +13,7 @@ import ru.practicum.ewm.event.dto.EventShortDto;
 import ru.practicum.ewm.event.mapper.EventMapper;
 import ru.practicum.ewm.event.model.Event;
 import ru.practicum.ewm.event.repository.EventRepository;
+import ru.practicum.ewm.event.service.EventService;
 import ru.practicum.ewm.exception.NotFoundException;
 
 import java.util.Collections;
@@ -27,6 +28,7 @@ import java.util.stream.Collectors;
 public class CompilationService {
     private final CompilationRepository compilationRepository;
     private final EventRepository eventRepository;
+    private final EventService eventService;
 
     @Transactional
     public CompilationDto create(NewCompilationDto dto) {
@@ -59,8 +61,8 @@ public class CompilationService {
 
     public List<CompilationDto> getAll(Boolean pinned, int from, int size) {
         List<Compilation> list = pinned != null
-                ? compilationRepository.findByPinned(pinned, PageRequest.of(from / size, size))
-                : compilationRepository.findAll(PageRequest.of(from / size, size)).getContent();
+                ? compilationRepository.findByPinned(pinned, new OffsetBasedPageRequest(from, size))
+                : compilationRepository.findAll(new OffsetBasedPageRequest(from, size)).getContent();
         return list.stream().map(this::toDto).collect(Collectors.toList());
     }
 
@@ -75,8 +77,12 @@ public class CompilationService {
     }
 
     private CompilationDto toDto(Compilation c) {
-        List<EventShortDto> events = c.getEvents() == null ? Collections.emptyList()
-                : c.getEvents().stream().map(e -> EventMapper.toEventShortDto(e, 0L)).collect(Collectors.toList());
+        List<Event> sourceEvents = c.getEvents() == null
+                ? Collections.emptyList() : new java.util.ArrayList<>(c.getEvents());
+        java.util.Map<Long, Long> views = eventService.getViewsForEvents(sourceEvents);
+        List<EventShortDto> events = sourceEvents.stream()
+                .map(e -> EventMapper.toEventShortDto(e, views.getOrDefault(e.getId(), 0L)))
+                .collect(Collectors.toList());
         return CompilationDto.builder()
                 .id(c.getId())
                 .title(c.getTitle())

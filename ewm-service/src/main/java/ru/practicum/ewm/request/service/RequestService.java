@@ -76,6 +76,10 @@ public class RequestService {
     public ParticipationRequestDto cancel(Long userId, Long requestId) {
         ParticipationRequest request = requestRepository.findByIdAndRequesterId(requestId, userId)
                 .orElseThrow(() -> new NotFoundException("Request with id=" + requestId + " was not found"));
+        if (request.getStatus() == RequestStatus.CONFIRMED) {
+            Event event = request.getEvent();
+            event.setConfirmedRequests(Math.max(0L, event.getConfirmedRequests() - 1));
+        }
         request.setStatus(RequestStatus.CANCELED);
         return RequestMapper.toDto(requestRepository.save(request));
     }

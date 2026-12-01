@@ -1,7 +1,7 @@
 package ru.practicum.ewm.user.service;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
+import ru.practicum.ewm.util.OffsetBasedPageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.practicum.ewm.exception.NotFoundException;
@@ -29,9 +29,9 @@ public class UserService {
     public List<UserDto> getUsers(List<Long> ids, int from, int size) {
         List<User> users;
         if (ids != null && !ids.isEmpty()) {
-            users = userRepository.findByIdIn(ids, PageRequest.of(from / size, size));
+            users = userRepository.findByIdIn(ids, new OffsetBasedPageRequest(from, size));
         } else {
-            users = userRepository.findAll(PageRequest.of(from / size, size)).getContent();
+            users = userRepository.findAll(new OffsetBasedPageRequest(from, size)).getContent();
         }
         return users.stream().map(UserMapper::toUserDto).collect(Collectors.toList());
     }
