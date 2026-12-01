@@ -166,7 +166,12 @@ public class EventService {
         if (dto.getAnnotation() != null) event.setAnnotation(dto.getAnnotation());
         if (dto.getCategory() != null) event.setCategory(categoryService.getCategoryOrThrow(dto.getCategory()));
         if (dto.getDescription() != null) event.setDescription(dto.getDescription());
-        if (dto.getEventDate() != null) event.setEventDate(dto.getEventDate());
+        if (dto.getEventDate() != null) {
+            if (dto.getEventDate().isBefore(LocalDateTime.now())) {
+                throw new BadRequestException("Event date must be in the future");
+            }
+            event.setEventDate(dto.getEventDate());
+        }
         if (dto.getLocation() != null) {
             event.setLocation(new Location(dto.getLocation().getLat(), dto.getLocation().getLon()));
         }
