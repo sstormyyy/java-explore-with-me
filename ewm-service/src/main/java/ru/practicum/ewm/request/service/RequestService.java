@@ -20,7 +20,9 @@ import ru.practicum.ewm.user.service.UserService;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -69,7 +71,8 @@ public class RequestService {
     public List<ParticipationRequestDto> getUserRequests(Long userId) {
         userService.getUserOrThrow(userId);
         return requestRepository.findByRequesterId(userId).stream()
-                .map(RequestMapper::toDto).collect(Collectors.toList());
+                .map(RequestMapper::toDto)
+                .collect(Collectors.toList());
     }
 
     @Transactional
@@ -87,7 +90,8 @@ public class RequestService {
     public List<ParticipationRequestDto> getEventRequests(Long userId, Long eventId) {
         eventService.getUserEvent(userId, eventId); // checks ownership
         return requestRepository.findByEventId(eventId).stream()
-                .map(RequestMapper::toDto).collect(Collectors.toList());
+                .map(RequestMapper::toDto)
+                .collect(Collectors.toList());
     }
 
     @Transactional
@@ -105,6 +109,7 @@ public class RequestService {
 
         List<ParticipationRequestDto> confirmed = new ArrayList<>();
         List<ParticipationRequestDto> rejected = new ArrayList<>();
+        Set<ParticipationRequest> toSave = new HashSet<>(requests);
 
         if (update.getStatus() == RequestStatus.REJECTED) {
             for (ParticipationRequest r : requests) {
@@ -117,6 +122,7 @@ public class RequestService {
         } else if (update.getStatus() == RequestStatus.CONFIRMED) {
             long limit = event.getParticipantLimit();
             long confirmedCount = event.getConfirmedRequests();
+
             for (ParticipationRequest r : requests) {
                 if (r.getStatus() != RequestStatus.PENDING) {
                     throw new ConflictException("Request must be PENDING");
@@ -131,17 +137,22 @@ public class RequestService {
                 }
             }
             event.setConfirmedRequests(confirmedCount);
+
+            // When limit is reached — reject all remaining PENDING requests of this event
             if (limit > 0 && confirmedCount >= limit) {
-                // reject remaining pending
-                requestRepository.findByEventId(eventId).stream()
+                List<ParticipationRequest> remainingPending = requestRepository.findByEventId(eventId).stream()
                         .filter(r -> r.getStatus() == RequestStatus.PENDING)
-                        .forEach(r -> {
-                            r.setStatus(RequestStatus.REJECTED);
-                            rejected.add(RequestMapper.toDto(r));
-                        });
+                        .filter(r -> !toSave.contains(r)) // not already processed above
+                        .collect(Collectors.toList());
+                for (ParticipationRequest r : remainingPending) {
+                    r.setStatus(RequestStatus.REJECTED);
+                    rejected.add(RequestMapper.toDto(r));
+                    toSave.add(r);
+                }
             }
         }
-        requestRepository.saveAll(requests);
+
+        requestRepository.saveAll(toSave);
         return EventRequestStatusUpdateResult.builder()
                 .confirmedRequests(confirmed)
                 .rejectedRequests(rejected)
