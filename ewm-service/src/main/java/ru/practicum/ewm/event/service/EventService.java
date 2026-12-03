@@ -39,6 +39,8 @@ public class EventService {
     private final CategoryService categoryService;
     private final StatsClient statsClient;
 
+    private static final LocalDateTime STATS_START = LocalDateTime.of(2000, 1, 1, 0, 0);
+
     @Transactional
     public EventFullDto create(Long userId, NewEventDto dto) {
         if (dto.getEventDate().isBefore(LocalDateTime.now().plusHours(2))) {
@@ -176,92 +178,3 @@ public class EventService {
     }
 
     private void applyAdminUpdate(Event event, UpdateEventAdminRequest dto) {
-        if (dto.getAnnotation() != null) event.setAnnotation(dto.getAnnotation());
-        if (dto.getCategory() != null) event.setCategory(categoryService.getCategoryOrThrow(dto.getCategory()));
-        if (dto.getDescription() != null) event.setDescription(dto.getDescription());
-        if (dto.getEventDate() != null) {
-            if (dto.getEventDate().isBefore(LocalDateTime.now().plusHours(1))) {
-                throw new BadRequestException("Event date must be at least 1 hour from now");
-            }
-            event.setEventDate(dto.getEventDate());
-        }
-        if (dto.getLocation() != null) {
-            event.setLocation(new Location(dto.getLocation().getLat(), dto.getLocation().getLon()));
-        }
-        if (dto.getPaid() != null) event.setPaid(dto.getPaid());
-        if (dto.getParticipantLimit() != null) event.setParticipantLimit(dto.getParticipantLimit());
-        if (dto.getRequestModeration() != null) event.setRequestModeration(dto.getRequestModeration());
-        if (dto.getTitle() != null) event.setTitle(dto.getTitle());
-    }
-
-    public Map<Long, Long> getViewsForEvents(List<Event> events) {
-        if (events == null || events.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        try {
-            List<String> uris = events.stream()
-                    .map(event -> "/events/" + event.getId())
-                    .collect(Collectors.toList());
-            LocalDateTime start = LocalDateTime.of(2000, 1, 1, 0, 0);
-            LocalDateTime end = LocalDateTime.now().plusMinutes(1);
-            ResponseEntity<Object> response = statsClient.getStats(start, end, uris, true);
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() instanceof List<?> list) {
-                Map<String, Long> viewsByUri = new HashMap<>();
-                for (Object item : list) {
-                    if (item instanceof Map<?, ?> stat
-                            && stat.get("uri") != null
-                            && stat.get("hits") instanceof Number hits) {
-                        viewsByUri.put(stat.get("uri").toString(), hits.longValue());
-                    }
-                }
-                Map<Long, Long> result = new HashMap<>();
-                for (Event event : events) {
-                    result.put(event.getId(), viewsByUri.getOrDefault("/events/" + event.getId(), 0L));
-                }
-                return result;
-            }
-        } catch (Exception ignored) {
-        }
-        Map<Long, Long> empty = new HashMap<>();
-        for (Event event : events) {
-            empty.put(event.getId(), 0L);
-        }
-        return empty;
-    }
-
-    private void sendHit(HttpServletRequest request) {
-        try {
-            EndpointHitDto hit = EndpointHitDto.builder()
-                    .app("ewm-main-service")
-                    .uri(request.getRequestURI())
-                    .ip(request.getRemoteAddr())
-                    .timestamp(LocalDateTime.now())
-                    .build();
-            statsClient.saveHit(hit);
-        } catch (Exception ignored) {
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private Long getViews(Long eventId) {
-        try {
-            LocalDateTime start = LocalDateTime.of(2000, 1, 1, 0, 0);
-            LocalDateTime end = LocalDateTime.now().plusMinutes(1);
-            ResponseEntity<Object> response = statsClient.getStats(start, end,
-                    List.of("/events/" + eventId), true);
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() instanceof List<?> list) {
-                List<Map<String, Object>> stats = (List<Map<String, Object>>) list;
-                if (!stats.isEmpty() && stats.get(0).get("hits") != null) {
-                    return ((Number) stats.get(0).get("hits")).longValue();
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return 0L;
-    }
-
-    public Event getEventOrThrow(Long eventId) {
-        return eventRepository.findById(eventId)
-                .orElseThrow(() -> new NotFoundException("Event with id=" + eventId + " was not found"));
-    }
-}
