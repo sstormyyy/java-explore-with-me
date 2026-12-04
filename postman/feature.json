@@ -1,16 +1,105 @@
 {
   "info": {
     "name": "Explore With Me — Comments (feature)",
-    "description": "Базовые тесты дополнительной функциональности: комментарии к событиям",
+    "description": "Базовые тесты дополнительной функциональности: комментарии к событиям. Коллекция сама создаёт пользователя, категорию, событие и публикует его.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {"key": "baseUrl", "value": "http://localhost:8080"},
     {"key": "userId", "value": "1"},
     {"key": "eventId", "value": "1"},
-    {"key": "commentId", "value": "1"}
+    {"key": "commentId", "value": "1"},
+    {"key": "categoryId", "value": "1"}
   ],
   "item": [
+    {
+      "name": "Setup — create user",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Comment Tester\",\n  \"email\": \"comment.tester.{{$timestamp}}@mail.com\"\n}"
+        },
+        "url": "{{baseUrl}}/admin/users"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('User created 201', function () { pm.response.to.have.status(201); });",
+            "const body = pm.response.json();",
+            "if (body && body.id) { pm.collectionVariables.set('userId', body.id); }"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Setup — create category",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Cat{{$timestamp}}\"\n}"
+        },
+        "url": "{{baseUrl}}/admin/categories"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Category created 201', function () { pm.response.to.have.status(201); });",
+            "const body = pm.response.json();",
+            "if (body && body.id) { pm.collectionVariables.set('categoryId', body.id); }"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Setup — create event",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"annotation\": \"Аннотация тестового события для комментариев length ok\",\n  \"category\": {{categoryId}},\n  \"description\": \"Описание тестового события для проверки комментариев. Достаточная длина текста.\",\n  \"eventDate\": \"2030-05-15 12:00:00\",\n  \"location\": { \"lat\": 55.75, \"lon\": 37.62 },\n  \"paid\": false,\n  \"participantLimit\": 10,\n  \"requestModeration\": true,\n  \"title\": \"Test event for comments\"\n}"
+        },
+        "url": "{{baseUrl}}/users/{{userId}}/events"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Event created 201', function () { pm.response.to.have.status(201); });",
+            "const body = pm.response.json();",
+            "if (body && body.id) { pm.collectionVariables.set('eventId', body.id); }"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Setup — publish event",
+      "request": {
+        "method": "PATCH",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stateAction\": \"PUBLISH_EVENT\"\n}"
+        },
+        "url": "{{baseUrl}}/admin/events/{{eventId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Event published 200', function () { pm.response.to.have.status(200); });",
+            "const body = pm.response.json();",
+            "pm.test('State PUBLISHED', function () { pm.expect(body.state).to.eql('PUBLISHED'); });"
+          ]
+        }
+      }]
+    },
     {
       "name": "Create comment — 201",
       "request": {
@@ -101,6 +190,48 @@
       }]
     },
     {
+      "name": "Create comment — unpublished event 409",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"annotation\": \"Аннотация второго события для проверки 409 length ok\",\n  \"category\": {{categoryId}},\n  \"description\": \"Описание второго события. Нужно чтобы оно осталось в PENDING.\",\n  \"eventDate\": \"2030-06-20 15:00:00\",\n  \"location\": { \"lat\": 55.75, \"lon\": 37.62 },\n  \"paid\": false,\n  \"participantLimit\": 0,\n  \"requestModeration\": false,\n  \"title\": \"Unpublished event\"\n}"
+        },
+        "url": "{{baseUrl}}/users/{{userId}}/events"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Pending event created 201', function () { pm.response.to.have.status(201); });",
+            "const body = pm.response.json();",
+            "if (body && body.id) { pm.collectionVariables.set('pendingEventId', body.id); }"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Create comment — unpublished event 409 (comment)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Попытка комментировать неопубликованное\"\n}"
+        },
+        "url": "{{baseUrl}}/users/{{userId}}/events/{{pendingEventId}}/comments"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 409', function () { pm.response.to.have.status(409); });"
+          ]
+        }
+      }]
+    },
+    {
       "name": "Get event comments — 200",
       "request": {
         "method": "GET",
@@ -111,7 +242,8 @@
         "script": {
           "exec": [
             "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
-            "pm.test('Body is array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+            "pm.test('Body is array', function () { pm.expect(pm.response.json()).to.be.an('array'); });",
+            "pm.test('Has at least one comment', function () { pm.expect(pm.response.json().length).to.be.above(0); });"
           ]
         }
       }]
@@ -227,23 +359,6 @@
       }]
     },
     {
-      "name": "Admin delete comment — 204",
-      "request": {
-        "method": "DELETE",
-        "url": "{{baseUrl}}/admin/comments/{{commentId}}"
-      },
-      "event": [{
-        "listen": "test",
-        "script": {
-          "exec": [
-            "pm.test('Status 204 or 404', function () {",
-            "  pm.expect([204, 404]).to.include(pm.response.code);",
-            "});"
-          ]
-        }
-      }]
-    },
-    {
       "name": "Admin delete — unknown comment 404",
       "request": {
         "method": "DELETE",
@@ -254,6 +369,43 @@
         "script": {
           "exec": [
             "pm.test('Status 404', function () { pm.response.to.have.status(404); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Admin delete comment — 204",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Комментарий для удаления админом\"\n}"
+        },
+        "url": "{{baseUrl}}/users/{{userId}}/events/{{eventId}}/comments"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Comment for admin delete created', function () { pm.response.to.have.status(201); });",
+            "const body = pm.response.json();",
+            "if (body && body.id) { pm.collectionVariables.set('adminCommentId', body.id); }"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Admin delete comment — 204 (delete)",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/admin/comments/{{adminCommentId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 204', function () { pm.response.to.have.status(204); });"
           ]
         }
       }]
