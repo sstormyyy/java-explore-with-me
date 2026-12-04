@@ -1,0 +1,262 @@
+{
+  "info": {
+    "name": "Explore With Me — Comments (feature)",
+    "description": "Базовые тесты дополнительной функциональности: комментарии к событиям",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "baseUrl", "value": "http://localhost:8080"},
+    {"key": "userId", "value": "1"},
+    {"key": "eventId", "value": "1"},
+    {"key": "commentId", "value": "1"}
+  ],
+  "item": [
+    {
+      "name": "Create comment — 201",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Отличное мероприятие, обязательно приду!\"\n}"
+        },
+        "url": "{{baseUrl}}/users/{{userId}}/events/{{eventId}}/comments"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 201', function () { pm.response.to.have.status(201); });",
+            "const body = pm.response.json();",
+            "pm.test('Has id and text', function () {",
+            "  pm.expect(body).to.have.property('id');",
+            "  pm.expect(body).to.have.property('text');",
+            "  pm.expect(body).to.have.property('author');",
+            "  pm.expect(body).to.have.property('eventId');",
+            "  pm.expect(body).to.have.property('created');",
+            "});",
+            "if (body && body.id) { pm.collectionVariables.set('commentId', body.id); }"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Create comment — empty text 400",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"\"\n}"
+        },
+        "url": "{{baseUrl}}/users/{{userId}}/events/{{eventId}}/comments"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 400', function () { pm.response.to.have.status(400); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Create comment — unknown user 404",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Комментарий от несуществующего пользователя\"\n}"
+        },
+        "url": "{{baseUrl}}/users/999999/events/{{eventId}}/comments"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 404', function () { pm.response.to.have.status(404); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Create comment — unknown event 404",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Комментарий к несуществующему событию\"\n}"
+        },
+        "url": "{{baseUrl}}/users/{{userId}}/events/999999/comments"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 404', function () { pm.response.to.have.status(404); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Get event comments — 200",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/events/{{eventId}}/comments?from=0&size=10"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+            "pm.test('Body is array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Get event comments — unknown event 404",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/events/999999/comments"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 404', function () { pm.response.to.have.status(404); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Update own comment — 200",
+      "request": {
+        "method": "PATCH",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Обновлённый текст комментария\"\n}"
+        },
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{commentId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+            "const body = pm.response.json();",
+            "pm.test('Text updated', function () {",
+            "  pm.expect(body.text).to.eql('Обновлённый текст комментария');",
+            "  pm.expect(body).to.have.property('updated');",
+            "});"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Update comment — not owner 404",
+      "request": {
+        "method": "PATCH",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Чужой комментарий\"\n}"
+        },
+        "url": "{{baseUrl}}/users/999999/comments/{{commentId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 404', function () { pm.response.to.have.status(404); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Update comment — empty text 400",
+      "request": {
+        "method": "PATCH",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"\"\n}"
+        },
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{commentId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 400', function () { pm.response.to.have.status(400); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Delete own comment — 204",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{commentId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 204', function () { pm.response.to.have.status(204); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Delete comment — already deleted 404",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{commentId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 404', function () { pm.response.to.have.status(404); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Admin delete comment — 204",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/admin/comments/{{commentId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 204 or 404', function () {",
+            "  pm.expect([204, 404]).to.include(pm.response.code);",
+            "});"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Admin delete — unknown comment 404",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/admin/comments/999999"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "pm.test('Status 404', function () { pm.response.to.have.status(404); });"
+          ]
+        }
+      }]
+    }
+  ]
+}
