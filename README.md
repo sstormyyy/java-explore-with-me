@@ -1,22 +1,27 @@
-# Explore With Me — Stage 2 (main_svc)
+Explore With Me
+Дипломный проект: афиша мероприятий (основной сервис + сервис статистики + комментарии).
 
-Основной сервис + сервис статистики.
+Модули
+stats-service (dto / server / client) — сервис статистики
+ewm-service — основной сервис (Users, Categories, Events, Requests, Compilations, Comments)
+Дополнительная функциональность
+Комментарии к событиям
 
-## Модули
+Эндпоинты:
 
-- `stats-service` (dto / server / client)
-- `ewm-service` — основной сервис (Users, Categories, Events, Requests, Compilations)
+POST /users/{userId}/events/{eventId}/comments — добавить комментарий (только к опубликованному событию)
+PATCH /users/{userId}/comments/{commentId} — изменить свой комментарий
+DELETE /users/{userId}/comments/{commentId} — удалить свой комментарий
+GET /events/{eventId}/comments — список комментариев к событию
+DELETE /admin/comments/{commentId} — удаление комментария администратором
+Postman-коллекция: postman/feature.json
 
-## Запуск
-
-```bash
+Запуск
 mvn clean package -DskipTests
 docker-compose up --build -d
-```
+Основной сервис: http://localhost:8080
+Сервис статистики: http://localhost:9090
+Pull Request этапа 3
+Ветка: feature_comments → main
 
-- Основной сервис: http://localhost:8080
-- Сервис статистики: http://localhost:9090
-
-## Доп. функциональность
-
-Выбрана: **Комментарии** (будет реализована на следующем этапе в отдельной ветке).
+PR: https://github.com/sstormyyy/java-explore-with-me/pull/5
