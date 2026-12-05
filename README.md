@@ -61,4 +61,5 @@ docker-compose up --build -d
 
 **Ссылка на Pull Request:**
 
-https://github.com/sstormyyy/java-explore-with-me/pull/5
+[https://github.com/sstormyyy/java-explore-with-me/pull/5
+](https://github.com/sstormyyy/java-explore-with-me/pull/5)
