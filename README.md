@@ -1,4 +1,4 @@
-# Explore With Me
+﻿# Explore With Me
 
 Дипломный проект: афиша мероприятий (основной сервис + сервис статистики + комментарии).
 
@@ -32,6 +32,6 @@ docker-compose up --build -d
 
 ## Pull Request этапа 3
 
-После открытия PR из ветки `feature/comments` в `main` добавьте ссылку сюда:
+Ветка: eature_comments → main
 
-- PR: _ссылка на pull request_
+- PR: https://github.com/sstormyyy/java-explore-with-me/pull/5
