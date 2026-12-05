@@ -1,27 +1,64 @@
-Explore With Me
-Дипломный проект: афиша мероприятий (основной сервис + сервис статистики + комментарии).
+# Explore With Me
 
-Модули
-stats-service (dto / server / client) — сервис статистики
-ewm-service — основной сервис (Users, Categories, Events, Requests, Compilations, Comments)
-Дополнительная функциональность
-Комментарии к событиям
+Дипломный проект — афиша мероприятий. Приложение состоит из основного сервиса, сервиса статистики и дополнительной функциональности для работы с комментариями к событиям.
 
-Эндпоинты:
+## Структура проекта
 
-POST /users/{userId}/events/{eventId}/comments — добавить комментарий (только к опубликованному событию)
-PATCH /users/{userId}/comments/{commentId} — изменить свой комментарий
-DELETE /users/{userId}/comments/{commentId} — удалить свой комментарий
-GET /events/{eventId}/comments — список комментариев к событию
-DELETE /admin/comments/{commentId} — удаление комментария администратором
-Postman-коллекция: postman/feature.json
+- **`ewm-service`** — основной сервис:
+  - Users
+  - Categories
+  - Events
+  - Requests
+  - Compilations
+  - Comments
+- **`stats-service`** — сервис статистики, включающий:
+  - DTO
+  - Server
+  - Client
 
-Запуск
+## Дополнительная функциональность: комментарии к событиям
+
+Реализована возможность оставлять комментарии к опубликованным событиям, редактировать и удалять собственные комментарии, просматривать комментарии других пользователей. Администратор также может удалять комментарии.
+
+### API
+
+| Метод | Эндпоинт | Описание |
+|---|---|---|
+| `POST` | `/users/{userId}/events/{eventId}/comments` | Добавление комментария к опубликованному событию |
+| `PATCH` | `/users/{userId}/comments/{commentId}` | Редактирование своего комментария |
+| `DELETE` | `/users/{userId}/comments/{commentId}` | Удаление своего комментария |
+| `GET` | `/events/{eventId}/comments` | Получение списка комментариев к событию |
+| `DELETE` | `/admin/comments/{commentId}` | Удаление комментария администратором |
+
+**Postman-коллекция:** `postman/feature.json`
+
+## Запуск проекта
+
+Сборка проекта:
+
+```bash
 mvn clean package -DskipTests
-docker-compose up --build -d
-Основной сервис: http://localhost:8080
-Сервис статистики: http://localhost:9090
-Pull Request этапа 3
-Ветка: feature_comments → main
+```
 
-PR: https://github.com/sstormyyy/java-explore-with-me/pull/5
+Запуск приложения в Docker:
+
+```bash
+docker-compose up --build -d
+```
+
+### Адреса сервисов
+
+| Сервис | Адрес |
+|---|---|
+| Основной сервис | [http://localhost:8080](http://localhost:8080) |
+| Сервис статистики | [http://localhost:9090](http://localhost:9090) |
+
+## Pull Request этапа 3
+
+**Дополнительная функциональность:** `comments`
+
+**Ветка:** `feature_comments` → `main`
+
+**Ссылка на Pull Request:**
+
+[https://github.com/sstormyyy/java-explore-with-me/pull/5](https://github.com/sstormyyy/java-explore-with-me/pull/5)
